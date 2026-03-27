@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystery Puzzle - Ladur Team</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --accent: #f39c12;
+            --dark: #1a1a1a;
+        }
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            text-align: center; background: var(--dark); color: white; margin: 0; padding: 20px;
+        }
+        .game-container { position: relative; width: 420px; height: 320px; margin: 20px auto; border: 5px solid #333; border-radius: 10px; overflow: hidden; background: #000; }
+        
+        #main-image {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; object-fit: cover;
+        }
+
+        .grid-container { 
+            display: grid; grid-template-columns: repeat(4, 1fr); 
+            grid-template-rows: repeat(3, 1fr);
+            width: 100%; height: 100%;
+            position: relative; z-index: 2;
+        }
+
+        .box { 
+            background: var(--primary); border: 1px solid #34495e;
+            color: rgba(255,255,255,0.5); display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: bold; transition: all 0.4s ease;
+        }
+
+        .hidden { opacity: 0; pointer-events: none; }
+        .wrong-reveal { background: var(--danger) !important; opacity: 1 !important; }
+
+        .quiz-container { 
+            margin-top: 20px; padding: 25px; background: #2c3e50; 
+            border-radius: 15px; display: inline-block; width: 100%; max-width: 450px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .btn-opt { 
+            padding: 15px; margin: 10px 5px; cursor: pointer; border: none; 
+            background: #ecf0f1; color: var(--primary); border-radius: 8px; font-size: 16px;
+            font-weight: bold; transition: 0.2s; width: 45%;
+        }
+        .btn-opt:hover { background: var(--accent); color: white; }
+        
+        .btn-reset { 
+            background: var(--success); color: white; padding: 15px 30px; 
+            border: none; border-radius: 8px; font-size: 18px; cursor: pointer; display: none; margin-top: 15px;
+        }
+
+        footer { margin-top: 40px; padding: 20px; font-size: 0.8rem; color: rgba(255, 255, 255, 0.3); letter-spacing: 2px; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+    <h1>IMAGE REVEAL Quiz 2.0</h1>
+    <p id="status">Jangan sampai salah, atau gambar akan terkunci!</p>
+    
+    <div class="game-container">
+        <img id="main-image" src="" alt="Mystery">
+        <div class="grid-container" id="grid"></div>
+    </div>
+
+    <div class="quiz-container" id="quiz-box">
+        <h3 id="question-text">Memuat...</h3>
+        <div id="options">
+            <button onclick="checkAnswer(0)" id="opt0" class="btn-opt"></button>
+            <button onclick="checkAnswer(1)" id="opt1" class="btn-opt"></button>
+        </div>
+        <button class="btn-reset" id="reset-btn" onclick="startGame()">Main Lagi</button>
+    </div>
+
+    <footer></footer>
+
+    <script>
+        const imageList = [
+            "https://osolihin.wordpress.com/wp-content/uploads/2011/10/bencong-gagal-5.jpg",
+            "https://i1.sndcdn.com/artworks-000138462280-6dvyid-t500x500.jpg",
+            "https://images4.alphacoders.com/139/thumb-1920-1397169.jpg",
+            "https://i.pinimg.com/originals/7f/81/82/7f8182736d22c8ef1020f97bbce0417e.png",
+            "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTCZKIv6vZZ8ld-57z4tiz0Fbmt49AYx3d4gVDy0JtYR9W2tebO3jfPXEZ9&s=10", "https://i.pinimg.com/736x/46/49/fa/4649fa39f1039741b1a5d754d80ca9af.jpg", "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQC2Pv8t1fD2TXI8NvkKazJQh0n9g5RBeosU4r-QX9Udo8JhckhE7No_MQ&s=10", "https://cdn.shopify.com/s/files/1/0814/0441/files/labubu__7_AMY_33fda221-068e-41ad-8201-387bc2ebac7f.jpg"
+        ];
+
+        const masterQuestions = [
+            { q: "Planet terbesar di tata surya?", a: ["Jupiter", "Saturnus"], c: 0 },
+            { q: "Mata uang negara Jepang?", a: ["Yen", "Won"], c: 0 },
+            { q: "Presiden RI ke-1?", a: ["Soekarno", "Soeharto"], c: 0 },
+            { q: "Warna daun yang sehat biasanya?", a: ["Hijau", "Ungu"], c: 0 },
+            { q: "Ibukota negara Inggris?", a: ["London", "Manchester"], c: 0 },
+            { q: "Hasil dari 10 x 10?", a: ["100", "1000"], c: 0 },
+            { q: "Hewan darat tercepat?", a: ["Cheetah", "Kuda"], c: 0 },
+            { q: "Simbol kimia untuk Oksigen?", a: ["O2", "H2O"], c: 0 },
+            { q: "Indonesia terletak di benua?", a: ["Asia", "Australia"], c: 0 },
+            { q: "Hewan yang dijuluki Raja Hutan?", a: ["Singa", "Harimau"], c: 0 },
+            { q: "Satu menit ada berapa detik?", a: ["60 detik", "100 detik"], c: 0 },
+            { q: "Matahari terbit dari arah?", a: ["Timur", "Barat"], c: 0 },
+            { q: "Ibukota Jepang?", a: ["Tokyo", "Kyoto"], c: 0 },
+            { q: "Jumlah sila dalam Pancasila?", a: ["5", "6"], c: 0 },
+            { q: "Logam mulia yang berwarna kuning?", a: ["Emas", "Perak"], c: 0 },
+            { q: "Mamalia yang bisa terbang?", a: ["Kelelawar", "Burung"], c: 0 },
+            { q: "Ibukota Jawa Barat?", a: ["Bandung", "Surabaya"], c: 0 },
+            { q: "Alat musik petik?", a: ["Gitar", "Drum"], c: 0 },
+            { q: "Benua terkecil?", a: ["Australia", "Eropa"], c: 0 },
+            { q: "Zat hijau daun disebut?", a: ["Klorofil", "Oksigen"], c: 0 },
+            { q: "Gunung tertinggi di dunia?", a: ["Everest", "Semeru"], c: 0 },
+            { q: "Ibukota Perancis?", a: ["Paris", "Roma"], c: 0 },
+            { q: "Laut terluas?", a: ["Pasifik", "Atlantik"], c: 0 },
+            { q: "Rumah adat Papua?", a: ["Honai", "Joglo"], c: 0 },
+            { q: "Pencipta lagu Indonesia Raya?", a: ["WR Supratman", "C. Simanjuntak"], c: 0 },
+            { q: "Negara kincir angin?", a: ["Belanda", "Jerman"], c: 0 },
+            { q: "Arah jarum kompas?", a: ["Utara", "Selatan"], c: 0 },
+            { q: "Bahan pembuat roti?", a: ["Tepung", "Semen"], c: 0 },
+            { q: "Hewan khas Australia?", a: ["Kanguru", "Koala"], c: 0 },
+            { q: "Vitamin dari sinar matahari?", a: ["Vitamin D", "Vitamin C"], c: 0 },
+            { q: "Hasil 15 + 25?", a: ["40", "50"], c: 0 },
+            { q: "Ibukota Thailand?", a: ["Bangkok", "Phuket"], c: 0 },
+            { q: "Mata uang Amerika?", a: ["Dollar", "Euro"], c: 0 },
+            { q: "Bintang terdekat bumi?", a: ["Matahari", "Proxima"], c: 0 },
+            { q: "Candi terbesar di Indonesia?", a: ["Borobudur", "Prambanan"], c: 0 },
+            { q: "Hewan amfibi?", a: ["Katak", "Ikan"], c: 0 },
+            { q: "Warna bendera Indonesia?", a: ["Merah Putih", "Putih Merah"], c: 0 },
+            { q: "Satu jam berapa menit?", a: ["60", "120"], c: 0 },
+            { q: "Indra penglihatan?", a: ["Mata", "Telinga"], c: 0 },
+            { q: "Presiden RI ke-2?", a: ["Soeharto", "Habibie"], c: 0 },
+            { q: "Ibukota Malaysia?", a: ["Kuala Lumpur", "Johor"], c: 0 },
+            { q: "Kadal terbesar?", a: ["Komodo", "Biawak"], c: 0 },
+            { q: "Zat yang membeku di 0 derajat?", a: ["Air", "Minyak"], c: 0 },
+            { q: "Penyanyi lagu 'Hati-Hati di Jalan'?", a: ["Tulus", "Rizky Febian"], c: 0 },
+            { q: "Alat pernapasan ikan?", a: ["Insang", "Paru-paru"], c: 0 },
+            { q: "Negeri Tirai Bambu?", a: ["China", "Korea"], c: 0 },
+            { q: "Suku asli Jakarta?", a: ["Betawi", "Sunda"], c: 0 },
+            { q: "Pusat tata surya?", a: ["Matahari", "Bumi"], c: 0 },
+            { q: "Buah yang dijuluki King of Fruit?", a: ["Durian", "Apel"], c: 0 },
+            { q: "Benua hitam adalah?", a: ["Afrika", "Amerika"], c: 0 },
+            { q: "Singkatan dari SD?", a: ["Sekolah Dasar", "Sekolah Desa"], c: 0 },
+            { q: "Alat pengukur suhu?", a: ["Termometer", "Barometer"], c: 0 },
+            { q: "Ibukota Korea Selatan?", a: ["Seoul", "Busan"], c: 0 },
+            { q: "Warna pelangi pertama?", a: ["Merah", "Ungu"], c: 0 },
+            { q: "Pemimpin di kapal?", a: ["Nakhoda", "Pilot"], c: 0 },
+            { q: "Bahasa resmi Brazil?", a: ["Portugis", "Spanyol"], c: 0 },
+            { q: "Arah jam 12 ke arah?", a: ["Atas", "Bawah"], c: 0 },
+            { q: "Lagu daerah Soleram berasal dari?", a: ["Riau", "Papua"], c: 0 },
+            { q: "Burung lambang negara?", a: ["Garuda", "Elang"], c: 0 },
+            { q: "Satu abad berapa tahun?", a: ["100", "1000"], c: 0 },
+            { q: "Hewan penghasil madu?", a: ["Lebah", "Semut"], c: 0 },
+            { q: "Zodiak bulan Januari?", a: ["Capricorn", "Gemini"], c: 0 },
+            { q: "Ibukota Italia?", a: ["Roma", "Milan"], c: 0 },
+            { q: "Berapa 500 x 2?", a: ["1000", "1500"], c: 0 },
+            { q: "Tempat menyimpan uang?", a: ["Bank", "Pasar"], c: 0 },
+            { q: "Hewan pengerat?", a: ["Tikus", "Kelinci"], c: 0 },
+            { q: "Negara yang pernah menjajah Indonesia 350 tahun?", a: ["Belanda", "Jepang"], c: 0 },
+            { q: "Ibukota Kalimantan Timur?", a: ["Samarinda", "Balikpapan"], c: 0 },
+            { q: "Alat musik gesek?", a: ["Biola", "Gitar"], c: 0 },
+            { q: "Hutan paru-paru dunia ada di?", a: ["Amazon", "Sahara"], c: 0 },
+            { q: "Logam cair?", a: ["Raksa", "Besi"], c: 0 },
+            { q: "Hasil 7 x 8?", a: ["56", "54"], c: 0 },
+            { q: "Warna baju tahanan KPK?", a: ["Oranye", "Biru"], c: 0 },
+            { q: "Satuan berat?", a: ["Kilogram", "Meter"], c: 0 },
+            { q: "Benua Paman Sam?", a: ["Amerika", "Eropa"], c: 0 },
+            { q: "Bahasa internasional?", a: ["Inggris", "Mandarin"], c: 0 },
+            { q: "Ibukota NTT?", a: ["Kupang", "Mataram"], c: 0 },
+            { q: "Susu berasal dari?", a: ["Sapi", "Ayam"], c: 0 },
+            { q: "Gudeg makanan khas?", a: ["Yogyakarta", "Solo"], c: 0 },
+            { q: "Pencipta lampu pijar?", a: ["Thomas Edison", "Tesla"], c: 0 },
+            { q: "Suku Aborigin berasal dari?", a: ["Australia", "Afrika"], c: 0 },
+            { q: "Indra peraba?", a: ["Kulit", "Lidah"], c: 0 },
+            { q: "Danau terbesar di Indonesia?", a: ["Toba", "Singkarak"], c: 0 },
+            { q: "Ibukota Mesir?", a: ["Kairo", "Riyadh"], c: 0 },
+            { q: "Berapa 1 lusin?", a: ["12", "20"], c: 0 },
+            { q: "Penemu telepon?", a: ["Alexander Graham Bell", "Newton"], c: 0 },
+            { q: "Negara terkecil di dunia?", a: ["Vatikan", "Monako"], c: 0 },
+            { q: "Alat musik pukul?", a: ["Gendang", "Seruling"], c: 0 },
+            { q: "Ibukota Jawa Timur?", a: ["Surabaya", "Malang"], c: 0 },
+            { q: "Kebutuhan pokok manusia selain sandang?", a: ["Pangan", "Uang"], c: 0 },
+            { q: "Warna primer?", a: ["Merah Kuning Biru", "Hitam Putih"], c: 0 },
+            { q: "Ibukota Australia?", a: ["Canberra", "Sydney"], c: 0 },
+            { q: "Gunung tertinggi di Jawa?", a: ["Semeru", "Merapi"], c: 0 },
+            { q: "Planet terdekat matahari?", a: ["Merkurius", "Venus"], c: 0 },
+            { q: "Hasil 144 dibagi 12?", a: ["12", "14"], c: 0 },
+            { q: "Kota Apel?", a: ["Malang", "Bandung"], c: 0 },
+            { q: "Bahan bakar pesawat?", a: ["Avtur", "Bensin"], c: 0 },
+            { q: "Organ pencernaan pertama?", a: ["Mulut", "Lambung"], c: 0 },
+            { q: "Garis tengah lingkaran?", a: ["Diameter", "Jari-jari"], c: 0 },
+            { q: "Ibukota Rusia?", a: ["Moskow", "St. Petersburg"], c: 0 },
+            { q: "Penulis novel Harry Potter?", a: ["JK Rowling", "Tolkien"], c: 0 },
+            { q: "Hewan yang tidur berdiri?", a: ["Kuda", "Anjing"], c: 0 },
+            { q: "Tari Kecak dari?", a: ["Bali", "Lombok"], c: 0 },
+            { q: "Berapa 9 x 9?", a: ["81", "72"], c: 0 },
+            { q: "Ibukota India?", a: ["New Delhi", "Mumbai"], c: 0 },
+            { q: "Warna bendera Jepang?", a: ["Merah Putih", "Putih Merah"], c: 1 },
+            { q: "Serat dari ulat?", a: ["Sutra", "Kapas"], c: 0 },
+            { q: "Ibukota Sumatera Utara?", a: ["Medan", "Padang"], c: 0 },
+            { q: "Pahlawan emansipasi wanita?", a: ["RA Kartini", "Cut Nyak Dien"], c: 0 },
+            { q: "Satu kodi berapa buah?", a: ["20", "12"], c: 0 },
+            { q: "Negara Gajah Putih?", a: ["Thailand", "Laos"], c: 0 },
+            { q: "Lampu lalu lintas jalan?", a: ["Hijau", "Hitam"], c: 0 },
+            { q: "Gunung di perbatasan DIY-Jateng?", a: ["Merapi", "Slamet"], c: 0 },
+            { q: "Hasil 2 pangkat 3?", a: ["8", "6"], c: 0 },
+            { q: "Hewan tercepat di air?", a: ["Ikan Layaran", "Hiu"], c: 0 },
+            { q: "Ibukota Spanyol?", a: ["Madrid", "Barcelona"], c: 0 },
+            { q: "Olahraga yang pakai raket?", a: ["Bulutangkis", "Basket"], c: 0 },
+            { q: "Nama lain sel darah merah?", a: ["Eritrosit", "Leukosit"], c: 0 },
+            { q: "Ibukota Sulawesi Selatan?", a: ["Makassar", "Manado"], c: 0 },
+            { q: "Kota di Arab Saudi tempat haji?", a: ["Makkah", "Dubai"], c: 0 },
+            { q: "Hasil 1000 - 1?", a: ["999", "899"], c: 0 },
+            { q: "Gas yang kita hirup?", a: ["Oksigen", "Nitrogen"], c: 0 },
+            { q: "Presiden Amerika sekarang (2024)?", a: ["Joe Biden", "Trump"], c: 0 },
+            { q: "Ibukota Kalimantan Barat?", a: ["Pontianak", "Palangkaraya"], c: 0 },
+            { q: "Alat musik dari bambu?", a: ["Angklung", "Gamelan"], c: 0 },
+            { q: "Benua yang ada esnya?", a: ["Antartika", "Eropa"], c: 0 },
+            { q: "Hasil 1/2 + 1/2?", a: ["1", "1/4"], c: 0 },
+            { q: "Makan pagi disebut?", a: ["Sarapan", "Makan Malam"], c: 0 },
+            { q: "Hewan bermata tiga?", a: ["Tuatara", "Cicak"], c: 0 },
+            { q: "Ibukota Vietnam?", a: ["Hanoi", "Ho Chi Minh"], c: 0 },
+            { q: "Nama samudera di selatan Jawa?", a: ["Hindia", "Pasifik"], c: 0 },
+            { q: "Berapa 7 x 6?", a: ["42", "48"], c: 0 },
+            { q: "Ibukota Sumatera Selatan?", a: ["Palembang", "Jambi"], c: 0 },
+            { q: "Satu gros berapa buah?", a: ["144", "100"], c: 0 },
+            { q: "Negara Menara Eiffel?", a: ["Perancis", "Belanda"], c: 0 },
+            { q: "Gunung meletus 1883?", a: ["Krakatau", "Tambora"], c: 0 },
+            { q: "Organ memompa darah?", a: ["Jantung", "Paru"], c: 0 },
+            { q: "Ibukota Filipina?", a: ["Manila", "Bangkok"], c: 0 },
+            { q: "Vitamin untuk mata?", a: ["Vitamin A", "Vitamin K"], c: 0 },
+            { q: "Hasil 25 x 4?", a: ["100", "125"], c: 0 },
+            { q: "Kota Pahlawan?", a: ["Surabaya", "Semarang"], c: 0 },
+            { q: "Mata uang China?", a: ["Yuan", "Ringgit"], c: 0 },
+            { q: "Negara Sakura?", a: ["Jepang", "Korea"], c: 0 },
+            { q: "Banyaknya pemain bola?", a: ["11", "12"], c: 0 },
+            { q: "Ibukota Papua?", a: ["Jayapura", "Manokwari"], c: 0 },
+            { q: "Singkatan dari NKRI?", a: ["Negara Kesatuan RI", "Negara Kita RI"], c: 0 },
+            { q: "Ibukota Jerman?", a: ["Berlin", "Munich"], c: 0 },
+            { q: "Hasil 81 akar 2?", a: ["9", "7"], c: 0 },
+            { q: "Hewan yang punya kantung?", a: ["Kanguru", "Singa"], c: 0 },
+            { q: "Ibukota Aceh?", a: ["Banda Aceh", "Medan"], c: 0 },
+            { q: "Bahasa resmi Arab Saudi?", a: ["Arab", "Persia"], c: 0 },
+            { q: "Satu lustrum berapa tahun?", a: ["5", "10"], c: 0 },
+            { q: "Planet merah?", a: ["Mars", "Venus"], c: 0 },
+            { q: "Lautan terluas kedua?", a: ["Atlantik", "Hindia"], c: 0 },
+            { q: "Ibukota Maluku?", a: ["Ambon", "Ternate"], c: 0 },
+            { q: "Hasil 15 x 3?", a: ["45", "35"], c: 0 },
+            { q: "Singkatan dari DPR?", a: ["Dewan Perwakilan Rakyat", "Dewan Pengurus Rakyat"], c: 0 },
+            { q: "Warna salju?", a: ["Putih", "Biru"], c: 0 },
+            { q: "Mata uang Korea Selatan?", a: ["Won", "Yen"], c: 0 },
+            { q: "Ibukota Sulawesi Utara?", a: ["Manado", "Palu"], c: 0 },
+            { q: "Puncak tertinggi di Papua?", a: ["Jaya Wijaya", "Rinjani"], c: 0 },
+            { q: "Hewan pemakan daging?", a: ["Karnivora", "Herbivora"], c: 0 },
+            { q: "Ibukota Portugal?", a: ["Lisbon", "Madrid"], c: 0 },
+            { q: "Lagu daerah Ampar-Ampar Pisang?", a: ["Kalsel", "Kaltim"], c: 0 },
+            { q: "Hasil 100 / 4?", a: ["25", "20"], c: 0 },
+            { q: "Gunung di Bali?", a: ["Agung", "Bromo"], c: 0 },
+            { q: "Ibukota Yunani?", a: ["Athena", "Roma"], c: 0 },
+            { q: "Benua tempat Piramida?", a: ["Afrika", "Asia"], c: 0 },
+            { q: "Mata uang Malaysia?", a: ["Ringgit", "Peso"], c: 0 },
+            { q: "Ibukota Jambi?", a: ["Jambi", "Padang"], c: 0 },
+            { q: "Alat pengukur gempa?", a: ["Seismograf", "Anemometer"], c: 0 },
+            { q: "Hasil 60 x 60?", a: ["3600", "360"], c: 0 },
+            { q: "Warna kulit pisang matang?", a: ["Kuning", "Hijau"], c: 0 },
+            { q: "Ibukota Riau?", a: ["Pekanbaru", "Palembang"], c: 0 },
+            { q: "Singkatan dari MPR?", a: ["Majelis Permusyawaratan Rakyat", "Majelis Pemimpin Rakyat"], c: 0 },
+            { q: "Negara beribukota Ankara?", a: ["Turki", "Iran"], c: 0 },
+            { q: "Presiden RI ke-3?", a: ["BJ Habibie", "Gus Dur"], c: 0 },
+            { q: "Hasil 13 x 3?", a: ["39", "49"], c: 0 }
+        ];
+
+        let gameQuestions = [];
+        let currentStep = 0;
+        let boxOrder = [];
+
+        // Fungsi Shuffle (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame() {
+            currentStep = 0;
+            
+            // Pilih 12 pertanyaan secara acak dari 200
+            gameQuestions = shuffle([...masterQuestions]).slice(0, 12);
+            
+            // Pilih gambar secara acak
+            document.getElementById('main-image').src = imageList[Math.floor(Math.random() * imageList.length)];
+
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            
+            // Acak urutan kotak yang terbuka
+            boxOrder = shuffle(Array.from({length: 12}, (_, i) => i));
+
+            for(let i=0; i<12; i++) {
+                const div = document.createElement('div');
+                div.className = 'box';
+                div.id = 'box' + i;
+                div.innerText = "?";
+                grid.appendChild(div);
+            }
+
+            document.getElementById('options').style.display = 'block';
+            document.getElementById('reset-btn').style.display = 'none';
+            document.getElementById('status').innerText = "Level 1: Siap?";
+            document.getElementById('status').style.color = "white";
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentStep < gameQuestions.length) {
+                const qData = gameQuestions[currentStep];
+                document.getElementById("question-text").innerText = qData.q;
+                
+                // Randomize urutan pilihan jawaban
+                const isSwapped = Math.random() > 0.5;
+                const opt0 = document.getElementById("opt0");
+                const opt1 = document.getElementById("opt1");
+
+                if (isSwapped) {
+                    opt0.innerText = qData.a[1];
+                    opt1.innerText = qData.a[0];
+                    opt0.onclick = () => checkAnswer(1, qData.c);
+                    opt1.onclick = () => checkAnswer(0, qData.c);
+                } else {
+                    opt0.innerText = qData.a[0];
+                    opt1.innerText = qData.a[1];
+                    opt0.onclick = () => checkAnswer(0, qData.c);
+                    opt1.onclick = () => checkAnswer(1, qData.c);
+                }
+            } else {
+                gameOver(true);
+            }
+        }
+
+        function checkAnswer(userChoice, correctAnswer) {
+            if (userChoice === correctAnswer) {
+                const targetBoxId = boxOrder[currentStep];
+                document.getElementById("box" + targetBoxId).classList.add("hidden");
+                currentStep++;
+                document.getElementById('status').innerText = "Level " + (currentStep + 1) + ": Benar!";
+                loadQuestion();
+            } else {
+                gameOver(false);
+            }
+        }
+
+        function gameOver(isWin) {
+            document.getElementById('options').style.display = 'none';
+            document.getElementById('reset-btn').style.display = 'inline-block';
+            
+            if (isWin) {
+                document.getElementById("question-text").innerText = "🏆 MENANG! Gambar Terungkap.";
+                document.getElementById('status').innerText = "Luar biasa!";
+            } else {
+                document.getElementById("question-text").innerText = "💥 GAME OVER!";
+                document.getElementById('status').innerText = "Salah! Gambar langsung dikunci.";
+                document.getElementById('status').style.color = "#e74c3c";
+                
+                const allBoxes = document.querySelectorAll('.box');
+                allBoxes.forEach(box => {
+                    box.classList.remove('hidden');
+                    box.classList.add('wrong-reveal');
+                    box.innerText = "X";
+                });
+            }
+        }
+
+        startGame();
+    </script>
+</body>
+</html>
